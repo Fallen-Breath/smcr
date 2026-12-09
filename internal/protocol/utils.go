@@ -6,13 +6,15 @@ import (
 )
 
 func ReadHandshakePacket(reader BufReader) (IHandshakePacket, error) {
-	// since we peek only 1 byte, and will always consume more than 1 byte in the following process,
-	// we don't need to worry about unread bytes in the peek buffer
-	head, err := reader.PeekByte()
+	// A 1.6 legacy ping starts with FE 01 followed by the plugin message ID FA.
+	// In a modern handshake, FE 01 encodes the packet length, so the next byte
+	// must start the handshake packet ID (0), which rules out FA.
+	prefix := legacyServerPingHead[:3]
+	head, err := reader.Peek(len(prefix))
 	if err != nil {
-		return nil, fmt.Errorf("failed to peek the first byte: %v", err)
+		return nil, fmt.Errorf("failed to peek handshake prefix: %v", err)
 	}
-	if head == legacyHandshakeMagic {
+	if bytes.Equal(head, prefix) {
 		return readLegacyServerListPing(reader)
 	}
 

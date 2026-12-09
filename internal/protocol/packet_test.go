@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -20,5 +21,36 @@ func TestLegacy(t *testing.T) {
 	}
 	if value, err := reader.ReadUTF16BE(); value != "MC|PingHost" || err != nil {
 		t.Fatalf("Read 'MC|PingHost' failed %s %v", value, err)
+	}
+}
+
+func TestModernHandshakeWithLegacyPingPrefix(t *testing.T) {
+	packet := &HandshakePacket{
+		Protocol: 778,
+		// Packet ID (1) + protocol version (2) + hostname length (2) + port (2) + next state (1)
+		Hostname:  strings.Repeat("a", 254-8),
+		Port:      25565,
+		NextState: HandshakeNextStateStatus,
+	}
+	var buf bytes.Buffer
+	if err := WritePacket(NewBufferReadWriter(&buf), packet); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(buf.Bytes(), []byte{0xFE, 0x01, 0x00}) {
+		t.Fatal("test handshake must start with FE 01 00")
+	}
+
+	// The router forwards subsequent packets directly from the underlying connection.
+	statusRequest := []byte{0x01, 0x00}
+	buf.Write(statusRequest)
+	got, err := ReadHandshakePacket(NewBufferReadWriter(&buf))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.IsLegacy() {
+		t.Fatal("modern handshake misidentified as legacy ping")
+	}
+	if !bytes.Equal(buf.Bytes(), statusRequest) {
+		t.Fatalf("remaining bytes: got % X, want % X", buf.Bytes(), statusRequest)
 	}
 }

@@ -12,8 +12,6 @@ const (
 
 	HandshakeNextStateStatus = 1
 	HandshakeNextStateLogin  = 2
-
-	legacyHandshakeMagic = 0xFE
 )
 
 type Packet interface {

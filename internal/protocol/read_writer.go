@@ -9,8 +9,7 @@ import (
 )
 
 type PeekableReader interface {
-	// PeekByte for detecting the legacy ping packet
-	PeekByte() (byte, error)
+	Peek(n int) ([]byte, error)
 }
 
 type BufReader interface {
@@ -53,7 +52,7 @@ type BufReadWriter interface {
 
 type bufReadWriterImpl struct {
 	rw       io.ReadWriter
-	peekByte *byte
+	peeked   []byte
 	writeLen int
 	readLen  int
 }
@@ -81,46 +80,27 @@ func (p *bufReadWriterImpl) GetWriteLen() int {
 	return p.writeLen
 }
 
-func (p *bufReadWriterImpl) PeekByte() (byte, error) {
-	if p.peekByte != nil {
-		return *p.peekByte, nil
+// Peek reads only the requested bytes, since forwarding resumes on the underlying connection.
+func (p *bufReadWriterImpl) Peek(n int) ([]byte, error) {
+	if n > len(p.peeked) {
+		b := make([]byte, n)
+		offset := copy(b, p.peeked)
+		count, err := io.ReadFull(p.rw, b[offset:])
+		p.peeked = b[:offset+count]
+		if err != nil {
+			return nil, err
+		}
 	}
-	b, err := p.read(1)
-	if err != nil {
-		return 0, err
-	}
-	p.peekByte = &b[0]
-	return b[0], nil
+	return p.peeked[:n], nil
 }
 
 func (p *bufReadWriterImpl) Read(n int) ([]byte, error) {
-	peek := p.peekByte
-	if p.peekByte != nil {
-		n -= 1
-		p.peekByte = nil
-	}
-	b, err := p.read(n)
+	b, err := p.Peek(n)
 	if err != nil {
 		return nil, err
 	}
-	if peek != nil {
-		p.readLen += n + 1
-		b = append([]byte{*peek}, b...)
-	} else {
-		p.readLen += n
-	}
-	return b, nil
-}
-
-func (p *bufReadWriterImpl) read(n int) ([]byte, error) {
-	b := make([]byte, n)
-	n, err := io.ReadFull(p.rw, b)
-	if err != nil {
-		return nil, err
-	}
-	if n != len(b) {
-		return nil, fmt.Errorf("read not enougth bytes, expected read %d, actual read %d", len(b), n)
-	}
+	p.peeked = p.peeked[n:]
+	p.readLen += n
 	return b, nil
 }
 

@@ -294,7 +294,7 @@ func (p *bufReadWriterImpl) WriteUTF16BE(s string) error {
 	}
 
 	b := buf.Bytes()
-	if err := p.WriteInt16(int16(len(b))); err != nil {
+	if err := p.WriteInt16(int16(len(u16s))); err != nil {
 		return err
 	}
 	if err := p.Write(b); err != nil {

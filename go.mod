@@ -1,6 +1,6 @@
 module github.com/Fallen-Breath/smcr
 
-go 1.20
+go 1.27
 
 require (
 	github.com/pires/go-proxyproto v0.7.0

@@ -123,7 +123,7 @@ func (h *ConnectionHandler) handleConnection() {
 	if len(hostnameTail) > 0 {
 		msg += fmt.Sprintf(", hostname tail len %d", len(hostnameTail))
 	}
-	h.logger.Infof(msg)
+	h.logger.Info(msg)
 
 	if route == nil {
 		h.logger.Infof("Cannot found any endpoint for %s:%d, closing connection", hostname, port)

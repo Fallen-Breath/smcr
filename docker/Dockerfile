@@ -1,4 +1,4 @@
-FROM golang:1.27 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27 AS builder
 
 WORKDIR /build
 
@@ -9,7 +9,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY ./ ./
-RUN CGO_ENABLED=0 go build -o smcr cmd/smcr/smcr.go
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o smcr cmd/smcr/smcr.go
 
 FROM alpine:latest
 RUN apk add --no-cache tzdata  # so TZ environment works

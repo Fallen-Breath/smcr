@@ -111,7 +111,9 @@ func (h *ConnectionHandler) handleConnection() {
 	rawHostname := *handshakePacket.GetHostname()
 	port := *handshakePacket.GetPort()
 	hostname := rawHostname
-	hostname = strings.Split(hostname, "\x00")[0] // forge client stuff
+	if i := strings.IndexAny(hostname, "\x00?"); i >= 0 { // Forge suffix or Minecraft 26.4+ query parameters
+		hostname = hostname[:i]
+	}
 	hostnameTail := rawHostname[len(hostname):]
 
 	route := h.RouteFor(hostname, port)
